@@ -9,6 +9,9 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="application-name" content="Stillness" />
   <title>Stillness — Meditation Timer</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="./icon-512.png" />
+  <link rel="apple-touch-icon" href="./icon-512.png" />
 
   <!-- Tailwind CSS for responsive layout & typography utilities -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -463,27 +466,33 @@
 
   <script>
     /**
-     * 1. Dynamic PWA Manifest & PNG Home-Screen Icon Setup (GitHub Pages & Pixel 9 Ready)
+     * 1. Service Worker Registration & Optional ?setup=pwa Asset Exporter
+     *    Android Chrome's WebAPK server requires HTTPS-hosted manifest.webmanifest,
+     *    sw.js, and a 512x512 PNG icon (data: URIs cause WebAPK installs to hang).
      */
     (function initPWA() {
-      try {
+      if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        });
+      }
+
+      // Render the 512x512 Stillness moon icon onto an offscreen canvas
+      function renderIconDataUrl() {
         const canvas = document.createElement('canvas');
         canvas.width = 512;
         canvas.height = 512;
         const ctx = canvas.getContext('2d');
 
-        // Deep obsidian background
         ctx.fillStyle = '#07080B';
         ctx.fillRect(0, 0, 512, 512);
 
-        // Ambient warm halo
         const halo = ctx.createRadialGradient(256, 256, 80, 256, 256, 240);
         halo.addColorStop(0, 'rgba(232, 152, 98, 0.28)');
         halo.addColorStop(1, 'rgba(7, 8, 11, 0)');
         ctx.fillStyle = halo;
         ctx.fillRect(0, 0, 512, 512);
 
-        // Eclipsed stone circle
         const stone = ctx.createRadialGradient(210, 200, 30, 256, 256, 175);
         stone.addColorStop(0, '#222634');
         stone.addColorStop(0.7, '#0D0F15');
@@ -493,49 +502,99 @@
         ctx.fillStyle = stone;
         ctx.fill();
 
-        // Warm amber ring
         ctx.beginPath();
         ctx.arc(256, 256, 172, 0, Math.PI * 2);
         ctx.strokeStyle = '#E89862';
         ctx.lineWidth = 6;
         ctx.stroke();
 
-        // Top luminous orb
         ctx.beginPath();
         ctx.arc(256, 84, 14, 0, Math.PI * 2);
         ctx.fillStyle = '#FFF6EC';
         ctx.fill();
 
-        const pngIconUrl = canvas.toDataURL('image/png');
-        const appleIcon = document.createElement('link');
-        appleIcon.rel = 'apple-touch-icon';
-        appleIcon.href = pngIconUrl;
-        document.head.appendChild(appleIcon);
+        return canvas.toDataURL('image/png');
+      }
 
-        const pageUrl = window.location.href.split('#')[0];
-        const scopeUrl = pageUrl.substring(0, pageUrl.lastIndexOf('/') + 1);
+      // If opened with ?setup=pwa, show a clean overlay to download the 3 GitHub Pages PWA files
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('setup') === 'pwa') {
+        window.addEventListener('DOMContentLoaded', () => {
+          const triggerDownload = (filename, href) => {
+            const a = document.createElement('a');
+            a.href = href;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+          };
 
-        const manifest = {
-          name: 'Stillness — Meditation Timer',
-          short_name: 'Stillness',
-          description: 'Minimalist meditation timer with endless procedural soundscapes.',
-          start_url: pageUrl,
-          scope: scopeUrl,
-          display: 'standalone',
-          orientation: 'portrait',
-          background_color: '#07080B',
-          theme_color: '#07080B',
-          icons: [
-            { src: pngIconUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
-          ]
-        };
+          const manifestObj = {
+            name: 'Stillness — Meditation Timer',
+            short_name: 'Stillness',
+            description: 'Minimalist meditation timer with endless procedural soundscapes.',
+            start_url: './index.html',
+            scope: './',
+            display: 'standalone',
+            orientation: 'portrait',
+            background_color: '#07080B',
+            theme_color: '#07080B',
+            icons: [
+              { src: './icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+              { src: './icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+            ]
+          };
 
-        const manifestDataUrl = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest));
-        const link = document.createElement('link');
-        link.rel = 'manifest';
-        link.href = manifestDataUrl;
-        document.head.appendChild(link);
-      } catch (_) {}
+          const swSource = [
+            "const CACHE_NAME = 'stillness-v1';",
+            "const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-512.png'];",
+            "self.addEventListener('install', (e) => {",
+            "  e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)).catch(() => {}));",
+            "  self.skipWaiting();",
+            "});",
+            "self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));",
+            "self.addEventListener('fetch', (e) => {",
+            "  if (e.request.method !== 'GET') return;",
+            "  e.respondWith(",
+            "    fetch(e.request).then((res) => {",
+            "      const copy = res.clone();",
+            "      caches.open(CACHE_NAME).then((c) => c.put(e.request, copy)).catch(() => {});",
+            "      return res;",
+            "    }).catch(() => caches.match(e.request))",
+            "  );",
+            "});"
+          ].join('\n');
+
+          const overlay = document.createElement('div');
+          overlay.className = 'fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-6';
+          overlay.innerHTML = `
+            <div class="w-full max-w-sm rounded-3xl bg-[#11141D] border border-[#E89862]/30 p-6 text-center space-y-4 shadow-2xl">
+              <h2 class="text-base font-normal tracking-wide text-[#F5EFE8]">GitHub Pages PWA Files</h2>
+              <p class="text-xs font-light text-[#F5EFE8]/60 leading-relaxed">
+                Download these 3 files and upload them next to <span class="text-[#E89862]">index.html</span> in your GitHub repository so Android Chrome installs the WebAPK cleanly.
+              </p>
+              <div class="flex flex-col gap-2.5 pt-1">
+                <button id="dl-icon" type="button" class="glass-pill py-2.5 px-4 rounded-full text-xs text-[#F5EFE8]">1. Download icon-512.png</button>
+                <button id="dl-manifest" type="button" class="glass-pill py-2.5 px-4 rounded-full text-xs text-[#F5EFE8]">2. Download manifest.webmanifest</button>
+                <button id="dl-sw" type="button" class="glass-pill py-2.5 px-4 rounded-full text-xs text-[#F5EFE8]">3. Download sw.js</button>
+              </div>
+              <button id="close-pwa-setup" type="button" class="text-[11px] uppercase tracking-widest text-[#E89862] pt-2">Close</button>
+            </div>
+          `;
+          document.body.appendChild(overlay);
+
+          document.getElementById('dl-icon').onclick = () => triggerDownload('icon-512.png', renderIconDataUrl());
+          document.getElementById('dl-manifest').onclick = () => {
+            const url = URL.createObjectURL(new Blob([JSON.stringify(manifestObj, null, 2)], { type: 'application/manifest+json' }));
+            triggerDownload('manifest.webmanifest', url);
+          };
+          document.getElementById('dl-sw').onclick = () => {
+            const url = URL.createObjectURL(new Blob([swSource], { type: 'application/javascript' }));
+            triggerDownload('sw.js', url);
+          };
+          document.getElementById('close-pwa-setup').onclick = () => overlay.remove();
+        });
+      }
     })();
 
     /**
