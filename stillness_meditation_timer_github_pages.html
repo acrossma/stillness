@@ -1,0 +1,1930 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#07080B" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="application-name" content="Stillness" />
+  <title>Stillness — Meditation Timer</title>
+
+  <!-- Tailwind CSS for responsive layout & typography utilities -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Clean light-weight geometric typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-deep: #07080B;
+      --bg-slate: #0E1118;
+      --text-luminous: #F5EFE8;
+      --text-whisper: rgba(245, 239, 232, 0.44);
+      --amber-warm: #E89862;
+      --rose-gold: #D67A6F;
+      --backlight-glow: rgba(232, 152, 98, 0.16);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      background: radial-gradient(circle at 50% 42%, var(--bg-slate) 0%, var(--bg-deep) 78%);
+      color: var(--text-luminous);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+    }
+
+    /* Pixel 9 safe-area spacing for top punch-hole & bottom gesture bar */
+    .app-shell {
+      height: 100dvh;
+      padding-top: max(env(safe-area-inset-top, 20px), 20px);
+      padding-bottom: max(env(safe-area-inset-bottom, 24px), 24px);
+      padding-left: env(safe-area-inset-left, 20px);
+      padding-right: env(safe-area-inset-right, 20px);
+    }
+
+    /* Calm 8-second breathing backlight halo behind the eclipsed stone dial */
+    .ambient-halo {
+      background: radial-gradient(
+        circle at 50% 50%,
+        rgba(232, 152, 98, 0.19) 0%,
+        rgba(214, 122, 111, 0.08) 42%,
+        rgba(7, 8, 11, 0) 72%
+      );
+      filter: blur(26px);
+      transform: scale(1);
+      opacity: 0.72;
+      transition: opacity 1.2s ease, transform 1.2s ease;
+    }
+
+    @keyframes meditativeBreathe {
+      0%, 100% {
+        transform: scale(0.96);
+        opacity: 0.65;
+      }
+      50% {
+        transform: scale(1.12);
+        opacity: 1;
+      }
+    }
+
+    .ambient-halo.is-breathing {
+      animation: meditativeBreathe 8s ease-in-out infinite;
+    }
+
+    /* Top-lit specular rim shell (1px candlelight gradient fading into deep shadow) */
+    .obsidian-rim {
+      padding: 1px;
+      background: linear-gradient(
+        142deg,
+        rgba(255, 226, 198, 0.26) 0%,
+        rgba(232, 152, 98, 0.09) 34%,
+        rgba(255, 255, 255, 0.02) 68%,
+        rgba(0, 0, 0, 0.6) 100%
+      );
+      box-shadow:
+        0 30px 70px rgba(0, 0, 0, 0.85),
+        0 10px 28px rgba(0, 0, 0, 0.7),
+        0 0 65px rgba(232, 152, 98, 0.08);
+      touch-action: none;
+    }
+
+    /* Smooth eclipsed obsidian stone body with soft concave shading */
+    .obsidian-stone {
+      background:
+        radial-gradient(circle at 34% 26%, rgba(36, 40, 52, 0.65) 0%, rgba(16, 18, 25, 0.94) 55%, #0A0B10 100%);
+      box-shadow:
+        inset 0 14px 28px rgba(0, 0, 0, 0.65),
+        inset 0 -10px 24px rgba(232, 152, 98, 0.045),
+        inset 0 1px 1px rgba(255, 236, 214, 0.08);
+    }
+
+    /* Inner luminous dome button (center play/pause trigger) */
+    .center-dome {
+      background:
+        radial-gradient(circle at 38% 30%, rgba(30, 34, 46, 0.78) 0%, rgba(14, 16, 22, 0.96) 72%, #090A0E 100%);
+      box-shadow:
+        0 14px 34px rgba(0, 0, 0, 0.75),
+        inset 0 1px 1px rgba(255, 232, 208, 0.11),
+        inset 0 -6px 16px rgba(0, 0, 0, 0.7);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.6s ease;
+    }
+
+    .center-dome:active {
+      transform: scale(0.972);
+    }
+
+    .center-dome.is-active {
+      box-shadow:
+        0 14px 36px rgba(0, 0, 0, 0.8),
+        0 0 42px rgba(232, 152, 98, 0.14),
+        inset 0 1px 1.5px rgba(255, 224, 194, 0.18),
+        inset 0 -4px 18px rgba(232, 152, 98, 0.08);
+    }
+
+    /* Tabular numerals with soft warm luminescence */
+    .time-numerals {
+      font-variant-numeric: tabular-nums;
+      font-weight: 300;
+      letter-spacing: -0.03em;
+      text-shadow: 0 2px 22px rgba(245, 239, 232, 0.16);
+      transition: text-shadow 0.6s ease, color 0.4s ease;
+    }
+
+    .center-dome.is-active .time-numerals {
+      text-shadow: 0 0 28px rgba(232, 152, 98, 0.34);
+    }
+
+    /* Discreet translucent glass pill for audio track loader & reset */
+    .glass-pill {
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 232, 210, 0.09);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+    }
+
+    .glass-pill:active {
+      transform: scale(0.97);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    /* Animated 3-bar soundwave indicator in footer pill */
+    .wave-bar {
+      width: 2px;
+      height: 10px;
+      border-radius: 9999px;
+      background-color: #E89862;
+      transform-origin: center;
+      transform: scaleY(0.45);
+      opacity: 0.72;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    @keyframes soundWavePulse {
+      0%, 100% { transform: scaleY(0.35); }
+      50% { transform: scaleY(1); }
+    }
+
+    .is-playing .wave-bar {
+      opacity: 1;
+      animation: soundWavePulse 1.35s ease-in-out infinite;
+    }
+    .is-playing .wave-bar:nth-child(2) { animation-delay: 0.25s; }
+    .is-playing .wave-bar:nth-child(3) { animation-delay: 0.5s; }
+
+    /* Bottom-Sheet Soundscape Drawer */
+    .drawer-backdrop {
+      background: rgba(4, 5, 8, 0.74);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .drawer-sheet {
+      background: linear-gradient(180deg, rgba(22, 25, 34, 0.96) 0%, rgba(10, 12, 17, 0.99) 100%);
+      border-top: 1px solid rgba(255, 232, 210, 0.14);
+      box-shadow: 0 -24px 64px rgba(0, 0, 0, 0.92);
+      transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+      padding-bottom: max(env(safe-area-inset-bottom, 20px), 20px);
+    }
+
+    .preset-scroll {
+      touch-action: pan-y;
+      overscroll-behavior: contain;
+      scrollbar-width: none;
+    }
+    .preset-scroll::-webkit-scrollbar {
+      display: none;
+    }
+
+    .preset-card {
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(255, 235, 215, 0.06);
+      transition: all 0.22s ease;
+    }
+    .preset-card:active {
+      transform: scale(0.985);
+    }
+    .preset-card.is-selected {
+      background: linear-gradient(135deg, rgba(232, 152, 98, 0.14) 0%, rgba(214, 122, 111, 0.06) 100%);
+      border-color: rgba(232, 152, 98, 0.38);
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 236, 214, 0.12);
+    }
+  </style>
+</head>
+<body class="w-full h-full bg-[#07080B] text-[#F5EFE8]">
+
+  <main class="app-shell flex flex-col items-center justify-between w-full max-w-md mx-auto">
+
+    <!-- Top Breathable Spacer -->
+    <div class="h-6"></div>
+
+    <!-- Centerpiece: Eclipsed Moon Rotary Dial & Ambient Halo -->
+    <section class="flex flex-col items-center justify-center w-full">
+      <div class="relative flex items-center justify-center w-[82vw] max-w-[344px] aspect-square">
+
+        <!-- Multi-layered Breathing Backlight Glow -->
+        <div
+          id="ambient-halo"
+          aria-hidden="true"
+          class="ambient-halo absolute -inset-10 rounded-full pointer-events-none"
+        ></div>
+
+        <!-- Sculpted Obsidian Dial Assembly -->
+        <div
+          id="dial-container"
+          role="slider"
+          aria-label="Meditation duration in minutes"
+          aria-valuemin="1"
+          aria-valuemax="60"
+          aria-valuenow="10"
+          tabindex="0"
+          class="obsidian-rim relative w-full h-full rounded-full cursor-grab active:cursor-grabbing"
+        >
+          <div class="obsidian-stone relative w-full h-full rounded-full flex items-center justify-center">
+
+            <!-- Organic SVG Luminous Arc & Orbiting Light-Orb Thumb -->
+            <svg
+              id="dial-svg"
+              viewBox="0 0 320 320"
+              class="w-full h-full overflow-visible pointer-events-none"
+            >
+              <defs>
+                <!-- Warm amber to rose-gold organic light gradient -->
+                <linearGradient id="luminousArcGrad" x1="15%" y1="10%" x2="85%" y2="90%">
+                  <stop offset="0%" stop-color="#F6C391" />
+                  <stop offset="50%" stop-color="#E89862" />
+                  <stop offset="100%" stop-color="#D67A6F" />
+                </linearGradient>
+
+                <!-- Soft diffused light bloom for the arc -->
+                <filter id="softLightBloom" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="4.5" result="blurOuter" />
+                  <feGaussianBlur stdDeviation="1.5" result="blurInner" />
+                  <feMerge>
+                    <feMergeNode in="blurOuter" />
+                    <feMergeNode in="blurInner" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+
+                <!-- Radiant light-orb gradient -->
+                <radialGradient id="orbGlowGrad" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#FFF9F2" stop-opacity="1" />
+                  <stop offset="38%" stop-color="#F6B986" stop-opacity="0.9" />
+                  <stop offset="72%" stop-color="#E89862" stop-opacity="0.3" />
+                  <stop offset="100%" stop-color="#E89862" stop-opacity="0" />
+                </radialGradient>
+              </defs>
+
+              <!-- Subtle recessed orbital groove -->
+              <circle
+                cx="160"
+                cy="160"
+                r="134"
+                fill="none"
+                stroke="rgba(255, 235, 215, 0.045)"
+                stroke-width="2.5"
+              />
+
+              <!-- Warm Luminous Progress Arc -->
+              <circle
+                id="progress-arc"
+                cx="160"
+                cy="160"
+                r="134"
+                fill="none"
+                stroke="url(#luminousArcGrad)"
+                stroke-width="4"
+                stroke-linecap="round"
+                transform="rotate(-90 160 160)"
+                filter="url(#softLightBloom)"
+              />
+
+              <!-- Orbiting Light-Orb Thumb -->
+              <g id="dial-thumb" transform="translate(160, 26)">
+                <circle cx="0" cy="0" r="15" fill="url(#orbGlowGrad)" />
+                <circle cx="0" cy="0" r="4.5" fill="#FFFDF9" />
+              </g>
+            </svg>
+
+            <!-- Inner Luminous Dome Button (Play / Pause Trigger) -->
+            <button
+              id="center-toggle-btn"
+              type="button"
+              aria-label="Start or pause meditation timer"
+              class="center-dome absolute w-[64%] h-[64%] rounded-full flex flex-col items-center justify-center text-center focus:outline-none"
+            >
+              <span
+                id="time-display"
+                class="time-numerals text-[2.85rem] sm:text-[3.1rem] leading-none text-[#F5EFE8]"
+              >
+                10:00
+              </span>
+              <span
+                id="state-whisper"
+                class="mt-2.5 text-[11px] font-normal tracking-[0.14em] uppercase text-[#F5EFE8]/45 transition-opacity duration-500"
+              >
+                Tap center to begin
+              </span>
+            </button>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- Contextual Reset Pill (Only appears when paused mid-session) -->
+      <div class="h-10 mt-5 flex items-center justify-center">
+        <button
+          id="reset-btn"
+          type="button"
+          class="glass-pill opacity-0 pointer-events-none px-4 py-1.5 rounded-full text-[11px] font-normal tracking-[0.14em] uppercase text-[#F5EFE8]/60 hover:text-[#F5EFE8]"
+        >
+          Reset
+        </button>
+      </div>
+    </section>
+
+    <!-- Bottom Discreet Soundscape Pill & Custom Track Uploader -->
+    <footer class="w-full flex items-center justify-center gap-2.5 pb-1">
+      <input
+        id="audio-file-input"
+        type="file"
+        accept="audio/*,video/mp4,.mp3,.m4a,.wav,.ogg,.aac,.flac,.opus"
+        class="hidden"
+      />
+
+      <!-- Soundscape Drawer Trigger Pill -->
+      <button
+        id="soundscape-trigger-btn"
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded="false"
+        class="glass-pill inline-flex items-center gap-2.5 rounded-full px-4 py-2 max-w-[74vw] focus:outline-none"
+      >
+        <span id="wave-indicator" class="inline-flex items-center gap-[2.5px] h-3 shrink-0" aria-hidden="true">
+          <span class="wave-bar"></span>
+          <span class="wave-bar"></span>
+          <span class="wave-bar"></span>
+        </span>
+        <span id="active-sound-label" class="text-[12.5px] font-light tracking-[0.03em] text-[#F5EFE8]/85 truncate">
+          Deep Brown
+        </span>
+        <svg class="w-3.5 h-3.5 text-[#F5EFE8]/45 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="18 15 12 9 6 15"></polyline>
+        </svg>
+      </button>
+
+      <!-- Compact Circular Custom Audio Track Loader -->
+      <div class="relative inline-flex items-center">
+        <button
+          id="load-track-btn"
+          type="button"
+          aria-label="Load local audio track"
+          title="Load local audio file"
+          class="glass-pill w-9 h-9 rounded-full flex items-center justify-center text-[#F5EFE8]/65 hover:text-[#F5EFE8] focus:outline-none"
+        >
+          <svg class="w-4 h-4 text-[#E89862]/85" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
+        </button>
+
+        <!-- Clear Custom Track Badge -->
+        <button
+          id="clear-track-btn"
+          type="button"
+          aria-label="Remove custom track"
+          class="hidden -top-1 -right-1 absolute w-4 h-4 rounded-full bg-[#1C202B] border border-[#E89862]/45 text-[#F5EFE8]/90 text-[10px] leading-none flex items-center justify-center shadow-md focus:outline-none"
+        >
+          &times;
+        </button>
+      </div>
+    </footer>
+
+  </main>
+
+  <!-- Soundscape Bottom-Sheet Drawer -->
+  <div
+    id="drawer-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Choose meditation soundscape"
+    class="drawer-backdrop fixed inset-0 z-50 flex flex-col justify-end opacity-0 pointer-events-none"
+  >
+    <div id="drawer-dismiss-area" class="flex-1 w-full"></div>
+
+    <div
+      id="drawer-sheet"
+      class="drawer-sheet w-full max-w-md mx-auto rounded-t-[28px] px-5 pt-3 transform translate-y-full"
+    >
+      <!-- Drag / Close Handle -->
+      <div class="w-full flex flex-col items-center pb-3">
+        <div class="w-9 h-1 rounded-full bg-white/15 mb-3"></div>
+        <div class="w-full flex items-center justify-between px-1">
+          <span class="text-[11px] font-medium tracking-[0.16em] uppercase text-[#F5EFE8]/45">
+            Endless Soundscapes
+          </span>
+          <button
+            id="close-drawer-btn"
+            type="button"
+            class="text-[12px] font-light text-[#E89862] px-2 py-0.5 rounded-full focus:outline-none"
+          >
+            Done
+          </button>
+        </div>
+      </div>
+
+      <!-- Scrollable List of 6 Curated Endless Soundscapes (+ Custom Track if loaded) -->
+      <div
+        id="preset-list"
+        class="preset-scroll max-h-[58dvh] overflow-y-auto space-y-2 pb-2 pr-0.5"
+      ></div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * 1. Dynamic PWA Manifest & PNG Home-Screen Icon Setup (GitHub Pages & Pixel 9 Ready)
+     */
+    (function initPWA() {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+
+        // Deep obsidian background
+        ctx.fillStyle = '#07080B';
+        ctx.fillRect(0, 0, 512, 512);
+
+        // Ambient warm halo
+        const halo = ctx.createRadialGradient(256, 256, 80, 256, 256, 240);
+        halo.addColorStop(0, 'rgba(232, 152, 98, 0.28)');
+        halo.addColorStop(1, 'rgba(7, 8, 11, 0)');
+        ctx.fillStyle = halo;
+        ctx.fillRect(0, 0, 512, 512);
+
+        // Eclipsed stone circle
+        const stone = ctx.createRadialGradient(210, 200, 30, 256, 256, 175);
+        stone.addColorStop(0, '#222634');
+        stone.addColorStop(0.7, '#0D0F15');
+        stone.addColorStop(1, '#07080B');
+        ctx.beginPath();
+        ctx.arc(256, 256, 172, 0, Math.PI * 2);
+        ctx.fillStyle = stone;
+        ctx.fill();
+
+        // Warm amber ring
+        ctx.beginPath();
+        ctx.arc(256, 256, 172, 0, Math.PI * 2);
+        ctx.strokeStyle = '#E89862';
+        ctx.lineWidth = 6;
+        ctx.stroke();
+
+        // Top luminous orb
+        ctx.beginPath();
+        ctx.arc(256, 84, 14, 0, Math.PI * 2);
+        ctx.fillStyle = '#FFF6EC';
+        ctx.fill();
+
+        const pngIconUrl = canvas.toDataURL('image/png');
+        const appleIcon = document.createElement('link');
+        appleIcon.rel = 'apple-touch-icon';
+        appleIcon.href = pngIconUrl;
+        document.head.appendChild(appleIcon);
+
+        const pageUrl = window.location.href.split('#')[0];
+        const scopeUrl = pageUrl.substring(0, pageUrl.lastIndexOf('/') + 1);
+
+        const manifest = {
+          name: 'Stillness — Meditation Timer',
+          short_name: 'Stillness',
+          description: 'Minimalist meditation timer with endless procedural soundscapes.',
+          start_url: pageUrl,
+          scope: scopeUrl,
+          display: 'standalone',
+          orientation: 'portrait',
+          background_color: '#07080B',
+          theme_color: '#07080B',
+          icons: [
+            { src: pngIconUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+          ]
+        };
+
+        const manifestDataUrl = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest));
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = manifestDataUrl;
+        document.head.appendChild(link);
+      } catch (_) {}
+    })();
+
+    /**
+     * 2. IndexedDB Persistent Storage for User's Custom Audio File
+     */
+    const TrackStorage = (() => {
+      const DB_NAME = 'StillnessMeditationDB';
+      const STORE_NAME = 'audioTracks';
+      const KEY = 'customMeditationTrack';
+
+      function openDB() {
+        return new Promise((resolve, reject) => {
+          if (!('indexedDB' in window)) return reject(new Error('IndexedDB unavailable'));
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(STORE_NAME)) {
+              db.createObjectStore(STORE_NAME);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function saveTrack(file) {
+        try {
+          const db = await openDB();
+          return await new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE_NAME, 'readwrite');
+            tx.objectStore(STORE_NAME).put({ name: file.name, blob: file }, KEY);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => reject(tx.error);
+          });
+        } catch (_) {
+          return false;
+        }
+      }
+
+      async function loadTrack() {
+        try {
+          const db = await openDB();
+          return await new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE_NAME, 'readonly');
+            const req = tx.objectStore(STORE_NAME).get(KEY);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => reject(req.error);
+          });
+        } catch (_) {
+          return null;
+        }
+      }
+
+      async function clearTrack() {
+        try {
+          const db = await openDB();
+          return await new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE_NAME, 'readwrite');
+            tx.objectStore(STORE_NAME).delete(KEY);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => reject(tx.error);
+          });
+        } catch (_) {
+          return false;
+        }
+      }
+
+      return { saveTrack, loadTrack, clearTrack };
+    })();
+
+    /**
+     * 3. Endless Non-Repeating Web Audio Engine (6 Curated Soundscapes + Custom Track)
+     */
+    const SOUNDSCAPE_PRESETS = [
+      { id: 'deep-brown',      title: 'Deep Brown',      subtitle: 'Velvet sub-bass & tanpura' },
+      { id: 'ocean-surf',      title: 'Ocean Surf',      subtitle: 'Slow shoreline waves' },
+      { id: 'temple-rain',     title: 'Temple Rain',     subtitle: 'Eaves shower & chimes' },
+      { id: 'distant-thunder', title: 'Distant Thunder', subtitle: 'Night rain & rolling thunder' },
+      { id: 'cosmic-ether',    title: 'Cosmic Ether',    subtitle: 'Celestial shimmer & pads' },
+      { id: 'zen-garden',      title: 'Zen Garden',      subtitle: 'Bamboo fountain & basin' }
+    ];
+
+    class MeditativeAudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.masterGain = null;
+        this.reverbNode = null;
+        this.workletReady = false;
+        this.workletInitPromise = null;
+        this.fallbackNoiseBuffer = null;
+
+        this.activePresetId = 'deep-brown';
+        this.isSessionActive = false;
+        this.activeRig = null;
+
+        this.customBlob = null;
+        this.customTrackName = null;
+      }
+
+      async initContext() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.setValueAtTime(0.85, this.ctx.currentTime);
+          this.masterGain.connect(this.ctx.destination);
+
+          this.reverbNode = this.createStereoReverb(3.4, 2.2);
+          this.reverbNode.connect(this.masterGain);
+        }
+
+        if (this.ctx.state === 'suspended') {
+          await this.ctx.resume();
+        }
+
+        if (!this.workletInitPromise) {
+          this.workletInitPromise = this.initAudioWorklet();
+        }
+        await this.workletInitPromise;
+      }
+
+      async initAudioWorklet() {
+        if (!this.ctx || !this.ctx.audioWorklet) return false;
+        try {
+          const processorCode = `
+            class EndlessNoiseWorklet extends AudioWorkletProcessor {
+              constructor() {
+                super();
+                this.b0 = 0; this.b1 = 0; this.b2 = 0;
+                this.b3 = 0; this.b4 = 0; this.b5 = 0; this.b6 = 0;
+                this.brown = 0;
+              }
+              process(inputs, outputs) {
+                const output = outputs[0];
+                if (!output || output.length === 0) return true;
+                const pinkOut = output[0];
+                const brownOut = output[1] || output[0];
+                const len = pinkOut.length;
+                for (let i = 0; i < len; i++) {
+                  const white = Math.random() * 2 - 1;
+                  this.b0 = 0.99886 * this.b0 + white * 0.0555179;
+                  this.b1 = 0.99332 * this.b1 + white * 0.0750759;
+                  this.b2 = 0.96900 * this.b2 + white * 0.1538520;
+                  this.b3 = 0.86650 * this.b3 + white * 0.3104856;
+                  this.b4 = 0.55000 * this.b4 + white * 0.5329522;
+                  this.b5 = -0.7616 * this.b5 - white * 0.0168980;
+                  const pink = (this.b0 + this.b1 + this.b2 + this.b3 + this.b4 + this.b5 + this.b6 + white * 0.5362) * 0.045;
+                  this.b6 = white * 0.115926;
+
+                  this.brown = (this.brown + 0.02 * white) / 1.02;
+                  const brown = this.brown * 2.4;
+
+                  if (output.length >= 2) {
+                    pinkOut[i] = pink;
+                    brownOut[i] = brown;
+                  } else {
+                    pinkOut[i] = brown;
+                  }
+                }
+                return true;
+              }
+            }
+            registerProcessor('endless-noise-worklet', EndlessNoiseWorklet);
+          `;
+          const blob = new Blob([processorCode], { type: 'application/javascript' });
+          const url = URL.createObjectURL(blob);
+          await this.ctx.audioWorklet.addModule(url);
+          URL.revokeObjectURL(url);
+          this.workletReady = true;
+          return true;
+        } catch (_) {
+          this.workletReady = false;
+          return false;
+        }
+      }
+
+      ensureFallbackNoiseBuffer() {
+        if (this.fallbackNoiseBuffer) return this.fallbackNoiseBuffer;
+        const sr = this.ctx.sampleRate;
+        const length = Math.floor(sr * 47.0);
+        const buffer = this.ctx.createBuffer(2, length, sr);
+        const pinkData = buffer.getChannelData(0);
+        const brownData = buffer.getChannelData(1);
+
+        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+        let brown = 0;
+
+        for (let i = 0; i < length; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.99886 * b0 + white * 0.0555179;
+          b1 = 0.99332 * b1 + white * 0.0750759;
+          b2 = 0.96900 * b2 + white * 0.1538520;
+          b3 = 0.86650 * b3 + white * 0.3104856;
+          b4 = 0.55000 * b4 + white * 0.5329522;
+          b5 = -0.7616 * b5 - white * 0.0168980;
+          pinkData[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.045;
+          b6 = white * 0.115926;
+
+          brown = (brown + 0.02 * white) / 1.02;
+          brownData[i] = brown * 2.4;
+        }
+
+        const fadeSamples = Math.floor(sr * 1.5);
+        for (let i = 0; i < fadeSamples; i++) {
+          const t = i / fadeSamples;
+          const tailIdx = length - fadeSamples + i;
+          pinkData[i] = pinkData[i] * t + pinkData[tailIdx] * (1 - t);
+          brownData[i] = brownData[i] * t + brownData[tailIdx] * (1 - t);
+        }
+
+        this.fallbackNoiseBuffer = buffer;
+        return buffer;
+      }
+
+      createEndlessNoiseSource(rig, type = 'brown') {
+        const channelIndex = type === 'pink' ? 0 : 1;
+
+        if (this.workletReady) {
+          try {
+            const worklet = new AudioWorkletNode(this.ctx, 'endless-noise-worklet', {
+              numberOfInputs: 0,
+              numberOfOutputs: 1,
+              outputChannelCount: [2]
+            });
+            const splitter = this.ctx.createChannelSplitter(2);
+            const outGain = this.ctx.createGain();
+            outGain.gain.value = 1.0;
+
+            worklet.connect(splitter);
+            splitter.connect(outGain, channelIndex);
+
+            rig.nodes.push(worklet, splitter, outGain);
+            return outGain;
+          } catch (_) {}
+        }
+
+        const buffer = this.ensureFallbackNoiseBuffer();
+        const merger = this.ctx.createGain();
+        merger.gain.value = 0.62;
+
+        const configs = [
+          { rate: 1.0, offset: 0 },
+          { rate: 0.9677, offset: 19.3 }
+        ];
+
+        configs.forEach((cfg) => {
+          const src = this.ctx.createBufferSource();
+          src.buffer = buffer;
+          src.loop = true;
+          src.playbackRate.value = cfg.rate;
+
+          const splitter = this.ctx.createChannelSplitter(2);
+          src.connect(splitter);
+          splitter.connect(merger, channelIndex);
+
+          src.start(0, cfg.offset);
+          rig.sources.push(src);
+          rig.nodes.push(splitter);
+        });
+
+        rig.nodes.push(merger);
+        return merger;
+      }
+
+      createStereoReverb(durationSec = 3.2, decay = 2.2) {
+        const sr = this.ctx.sampleRate;
+        const length = Math.floor(sr * durationSec);
+        const impulse = this.ctx.createBuffer(2, length, sr);
+
+        for (let ch = 0; ch < 2; ch++) {
+          const data = impulse.getChannelData(ch);
+          for (let i = 0; i < length; i++) {
+            const env = Math.pow(1 - i / length, decay);
+            data[i] = (Math.random() * 2 - 1) * env * 0.45;
+          }
+        }
+
+        const convolver = this.ctx.createConvolver();
+        convolver.buffer = impulse;
+        return convolver;
+      }
+
+      createReverbSend(rig, amount = 0.25) {
+        const send = this.ctx.createGain();
+        send.gain.value = amount;
+        send.connect(this.reverbNode);
+        rig.nodes.push(send);
+        return send;
+      }
+
+      async startSessionAudio(fadeInSec = 1.6) {
+        await this.initContext();
+        this.isSessionActive = true;
+
+        if (this.activeRig) {
+          this.stopRig(this.activeRig, 0.4);
+          this.activeRig = null;
+        }
+
+        if (this.activePresetId === 'custom' && this.customBlob) {
+          this.activeRig = await this.startCustomTrackRig(fadeInSec);
+        } else {
+          this.activeRig = this.startBuiltInPreset(this.activePresetId, fadeInSec);
+        }
+      }
+
+      async crossfadePreset(newPresetId) {
+        this.activePresetId = newPresetId;
+        if (!this.isSessionActive) return;
+
+        await this.initContext();
+        const oldRig = this.activeRig;
+        if (oldRig) {
+          this.stopRig(oldRig, 0.85);
+        }
+
+        if (newPresetId === 'custom' && this.customBlob) {
+          this.activeRig = await this.startCustomTrackRig(1.1);
+        } else {
+          this.activeRig = this.startBuiltInPreset(newPresetId, 1.1);
+        }
+      }
+
+      fadeOutAndStop(fadeSec = 1.2) {
+        this.isSessionActive = false;
+        if (this.activeRig) {
+          this.stopRig(this.activeRig, fadeSec);
+          this.activeRig = null;
+        }
+      }
+
+      stopRig(rig, fadeSec = 0.8) {
+        if (!rig) return;
+        rig.alive = false;
+
+        rig.timers.forEach((id) => clearTimeout(id));
+        rig.intervals.forEach((id) => clearInterval(id));
+        rig.timers = [];
+        rig.intervals = [];
+
+        if (this.ctx && rig.bus) {
+          const now = this.ctx.currentTime;
+          try {
+            rig.bus.gain.cancelScheduledValues(now);
+            rig.bus.gain.setValueAtTime(Math.max(rig.bus.gain.value, 0.0001), now);
+            rig.bus.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(fadeSec, 0.05));
+          } catch (_) {}
+        }
+
+        setTimeout(() => {
+          if (rig.audioEl) {
+            try {
+              rig.audioEl.pause();
+              rig.audioEl.src = '';
+            } catch (_) {}
+          }
+          rig.sources.forEach((src) => {
+            try { src.stop(); } catch (_) {}
+            try { src.disconnect(); } catch (_) {}
+          });
+          rig.nodes.forEach((node) => {
+            try { node.disconnect(); } catch (_) {}
+          });
+        }, Math.ceil(fadeSec * 1000) + 120);
+      }
+
+      async startCustomTrackRig(fadeInSec = 1.4) {
+        const now = this.ctx.currentTime;
+        const bus = this.ctx.createGain();
+        bus.gain.setValueAtTime(0.0001, now);
+        bus.gain.linearRampToValueAtTime(1.0, now + fadeInSec);
+        bus.connect(this.masterGain);
+
+        const audioEl = new Audio();
+        audioEl.src = URL.createObjectURL(this.customBlob);
+        audioEl.loop = true;
+        audioEl.crossOrigin = 'anonymous';
+
+        const mediaSrc = this.ctx.createMediaElementSource(audioEl);
+        mediaSrc.connect(bus);
+
+        await audioEl.play();
+
+        return {
+          id: 'custom',
+          bus,
+          audioEl,
+          nodes: [bus, mediaSrc],
+          sources: [],
+          timers: [],
+          intervals: [],
+          alive: true
+        };
+      }
+
+      startBuiltInPreset(presetId, fadeInSec = 1.6) {
+        const now = this.ctx.currentTime;
+        const bus = this.ctx.createGain();
+        bus.gain.setValueAtTime(0.0001, now);
+        bus.gain.linearRampToValueAtTime(1.0, now + fadeInSec);
+        bus.connect(this.masterGain);
+
+        const rig = {
+          id: presetId,
+          bus,
+          nodes: [bus],
+          sources: [],
+          timers: [],
+          intervals: [],
+          alive: true
+        };
+
+        switch (presetId) {
+          case 'ocean-surf':
+            this.buildOceanSurfRig(rig);
+            break;
+          case 'temple-rain':
+            this.buildTempleRainRig(rig);
+            break;
+          case 'distant-thunder':
+            this.buildDistantThunderRig(rig);
+            break;
+          case 'cosmic-ether':
+            this.buildCosmicEtherRig(rig);
+            break;
+          case 'zen-garden':
+            this.buildZenGardenRig(rig);
+            break;
+          case 'deep-brown':
+          default:
+            this.buildDeepBrownRig(rig);
+            break;
+        }
+
+        return rig;
+      }
+
+      buildDeepBrownRig(rig) {
+        const brownSrc = this.createEndlessNoiseSource(rig, 'brown');
+
+        const subFilter = this.ctx.createBiquadFilter();
+        subFilter.type = 'lowpass';
+        subFilter.frequency.value = 135;
+        subFilter.Q.value = 0.75;
+
+        const subGain = this.ctx.createGain();
+        subGain.gain.value = 0.62;
+
+        const warmthFilter = this.ctx.createBiquadFilter();
+        warmthFilter.type = 'lowpass';
+        warmthFilter.frequency.value = 310;
+        warmthFilter.Q.value = 0.5;
+
+        const warmthGain = this.ctx.createGain();
+        warmthGain.gain.value = 0.22;
+
+        brownSrc.connect(subFilter);
+        subFilter.connect(subGain);
+        subGain.connect(rig.bus);
+
+        brownSrc.connect(warmthFilter);
+        warmthFilter.connect(warmthGain);
+        warmthGain.connect(rig.bus);
+
+        rig.nodes.push(subFilter, subGain, warmthFilter, warmthGain);
+
+        const reverbSend = this.createReverbSend(rig, 0.35);
+        const notes = [
+          { freq: 73.42, gain: 0.024, lfoRate: 0.053 },
+          { freq: 110.00, gain: 0.017, lfoRate: 0.071 },
+          { freq: 146.83, gain: 0.014, lfoRate: 0.089 },
+          { freq: 185.00, gain: 0.009, lfoRate: 0.041 }
+        ];
+
+        notes.forEach((n) => {
+          const osc = this.ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.value = n.freq;
+
+          const voiceGain = this.ctx.createGain();
+          voiceGain.gain.value = n.gain;
+
+          const lfo = this.ctx.createOscillator();
+          lfo.type = 'sine';
+          lfo.frequency.value = n.lfoRate;
+
+          const lfoDepth = this.ctx.createGain();
+          lfoDepth.gain.value = n.gain * 0.45;
+
+          lfo.connect(lfoDepth);
+          lfoDepth.connect(voiceGain.gain);
+
+          osc.connect(voiceGain);
+          voiceGain.connect(rig.bus);
+          voiceGain.connect(reverbSend);
+
+          osc.start();
+          lfo.start();
+          rig.sources.push(osc, lfo);
+          rig.nodes.push(voiceGain, lfoDepth);
+        });
+      }
+
+      buildOceanSurfRig(rig) {
+        const brownSrc = this.createEndlessNoiseSource(rig, 'brown');
+        const pinkSrc = this.createEndlessNoiseSource(rig, 'pink');
+
+        const deepFilter = this.ctx.createBiquadFilter();
+        deepFilter.type = 'lowpass';
+        deepFilter.frequency.value = 180;
+        const deepGain = this.ctx.createGain();
+        deepGain.gain.value = 0.28;
+
+        brownSrc.connect(deepFilter);
+        deepFilter.connect(deepGain);
+        deepGain.connect(rig.bus);
+
+        const surfFilter = this.ctx.createBiquadFilter();
+        surfFilter.type = 'bandpass';
+        surfFilter.frequency.value = 420;
+        surfFilter.Q.value = 0.6;
+
+        const surfGain = this.ctx.createGain();
+        surfGain.gain.value = 0.06;
+
+        const foamFilter = this.ctx.createBiquadFilter();
+        foamFilter.type = 'highpass';
+        foamFilter.frequency.value = 1450;
+
+        const foamGain = this.ctx.createGain();
+        foamGain.gain.value = 0.015;
+
+        const panner = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
+        const reverbSend = this.createReverbSend(rig, 0.28);
+
+        pinkSrc.connect(surfFilter);
+        surfFilter.connect(surfGain);
+
+        pinkSrc.connect(foamFilter);
+        foamFilter.connect(foamGain);
+
+        if (panner) {
+          surfGain.connect(panner);
+          foamGain.connect(panner);
+          panner.connect(rig.bus);
+          panner.connect(reverbSend);
+          rig.nodes.push(panner);
+        } else {
+          surfGain.connect(rig.bus);
+          foamGain.connect(rig.bus);
+          surfGain.connect(reverbSend);
+        }
+
+        rig.nodes.push(deepFilter, deepGain, surfFilter, surfGain, foamFilter, foamGain);
+
+        const triggerWave = () => {
+          if (!rig.alive || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const buildDur = 4.6 + Math.random() * 2.2;
+          const recedeDur = 6.2 + Math.random() * 2.8;
+          const peakSurf = 0.28 + Math.random() * 0.14;
+          const peakFoam = 0.07 + Math.random() * 0.05;
+
+          surfGain.gain.cancelScheduledValues(now);
+          surfGain.gain.setValueAtTime(Math.max(surfGain.gain.value, 0.05), now);
+          surfGain.gain.exponentialRampToValueAtTime(peakSurf, now + buildDur);
+          surfGain.gain.exponentialRampToValueAtTime(0.055, now + buildDur + recedeDur);
+
+          surfFilter.frequency.cancelScheduledValues(now);
+          surfFilter.frequency.setValueAtTime(340, now);
+          surfFilter.frequency.exponentialRampToValueAtTime(640, now + buildDur);
+          surfFilter.frequency.exponentialRampToValueAtTime(320, now + buildDur + recedeDur);
+
+          foamGain.gain.cancelScheduledValues(now);
+          foamGain.gain.setValueAtTime(0.012, now + buildDur * 0.65);
+          foamGain.gain.exponentialRampToValueAtTime(peakFoam, now + buildDur + 0.5);
+          foamGain.gain.exponentialRampToValueAtTime(0.012, now + buildDur + recedeDur);
+
+          if (panner) {
+            panner.pan.cancelScheduledValues(now);
+            panner.pan.setValueAtTime((Math.random() - 0.5) * 0.35, now);
+            panner.pan.linearRampToValueAtTime((Math.random() - 0.5) * 0.35, now + buildDur + recedeDur);
+          }
+
+          rig.timers.push(setTimeout(triggerWave, (buildDur + recedeDur - 0.5) * 1000));
+        };
+
+        triggerWave();
+      }
+
+      buildTempleRainRig(rig) {
+        const pinkSrc = this.createEndlessNoiseSource(rig, 'pink');
+        const brownSrc = this.createEndlessNoiseSource(rig, 'brown');
+
+        const baseFilter = this.ctx.createBiquadFilter();
+        baseFilter.type = 'lowpass';
+        baseFilter.frequency.value = 460;
+        const baseGain = this.ctx.createGain();
+        baseGain.gain.value = 0.36;
+
+        brownSrc.connect(baseFilter);
+        baseFilter.connect(baseGain);
+        baseGain.connect(rig.bus);
+
+        const canopyFilter = this.ctx.createBiquadFilter();
+        canopyFilter.type = 'bandpass';
+        canopyFilter.frequency.value = 1480;
+        canopyFilter.Q.value = 0.55;
+
+        const canopyGain = this.ctx.createGain();
+        canopyGain.gain.value = 0.14;
+
+        const lfo1 = this.ctx.createOscillator();
+        lfo1.frequency.value = 0.067;
+        const lfo1Gain = this.ctx.createGain();
+        lfo1Gain.gain.value = 0.045;
+
+        const lfo2 = this.ctx.createOscillator();
+        lfo2.frequency.value = 0.103;
+        const lfo2Gain = this.ctx.createGain();
+        lfo2Gain.gain.value = 0.035;
+
+        lfo1.connect(lfo1Gain);
+        lfo1Gain.connect(canopyGain.gain);
+        lfo2.connect(lfo2Gain);
+        lfo2Gain.connect(canopyGain.gain);
+
+        pinkSrc.connect(canopyFilter);
+        canopyFilter.connect(canopyGain);
+        canopyGain.connect(rig.bus);
+
+        lfo1.start();
+        lfo2.start();
+        rig.sources.push(lfo1, lfo2);
+        rig.nodes.push(baseFilter, baseGain, canopyFilter, canopyGain, lfo1Gain, lfo2Gain);
+
+        const reverbSend = this.createReverbSend(rig, 0.42);
+
+        const triggerDroplet = () => {
+          if (!rig.alive || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          const freq = 1100 + Math.random() * 2100;
+
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          osc.frequency.exponentialRampToValueAtTime(freq * 1.38, now + 0.045);
+
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(0.012 + Math.random() * 0.014, now + 0.006);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+
+          if (this.ctx.createStereoPanner) {
+            const pan = this.ctx.createStereoPanner();
+            pan.pan.value = (Math.random() * 2 - 1) * 0.85;
+            osc.connect(gain);
+            gain.connect(pan);
+            pan.connect(rig.bus);
+            pan.connect(reverbSend);
+          } else {
+            osc.connect(gain);
+            gain.connect(rig.bus);
+          }
+
+          osc.start(now);
+          osc.stop(now + 0.065);
+
+          rig.timers.push(setTimeout(triggerDroplet, 75 + Math.random() * 260));
+        };
+        triggerDroplet();
+
+        const chimeScale = [587.33, 659.25, 739.99, 880.00, 987.77, 1174.66];
+        const triggerChimeCluster = () => {
+          if (!rig.alive || !this.ctx) return;
+          const count = 2 + Math.floor(Math.random() * 3);
+
+          for (let i = 0; i < count; i++) {
+            const delay = i * (0.28 + Math.random() * 0.45);
+            rig.timers.push(setTimeout(() => {
+              if (!rig.alive || !this.ctx) return;
+              const now = this.ctx.currentTime;
+              const baseFreq = chimeScale[Math.floor(Math.random() * chimeScale.length)];
+
+              [1, 2.756].forEach((ratio, idx) => {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.value = baseFreq * ratio;
+
+                const amp = idx === 0 ? 0.022 : 0.007;
+                const dur = idx === 0 ? 3.8 : 1.9;
+
+                gain.gain.setValueAtTime(0.0001, now);
+                gain.gain.linearRampToValueAtTime(amp, now + 0.015);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+                osc.connect(gain);
+                gain.connect(rig.bus);
+                gain.connect(reverbSend);
+
+                osc.start(now);
+                osc.stop(now + dur + 0.05);
+              });
+            }, delay * 1000));
+          }
+
+          rig.timers.push(setTimeout(triggerChimeCluster, 12000 + Math.random() * 14000));
+        };
+        rig.timers.push(setTimeout(triggerChimeCluster, 2200));
+      }
+
+      buildDistantThunderRig(rig) {
+        const brownSrc = this.createEndlessNoiseSource(rig, 'brown');
+        const pinkSrc = this.createEndlessNoiseSource(rig, 'pink');
+
+        const rainLow = this.ctx.createBiquadFilter();
+        rainLow.type = 'lowpass';
+        rainLow.frequency.value = 300;
+        const rainLowGain = this.ctx.createGain();
+        rainLowGain.gain.value = 0.34;
+
+        const rainHigh = this.ctx.createBiquadFilter();
+        rainHigh.type = 'bandpass';
+        rainHigh.frequency.value = 1050;
+        rainHigh.Q.value = 0.65;
+        const rainHighGain = this.ctx.createGain();
+        rainHighGain.gain.value = 0.11;
+
+        brownSrc.connect(rainLow);
+        rainLow.connect(rainLowGain);
+        rainLowGain.connect(rig.bus);
+
+        pinkSrc.connect(rainHigh);
+        rainHigh.connect(rainHighGain);
+        rainHighGain.connect(rig.bus);
+
+        rig.nodes.push(rainLow, rainLowGain, rainHigh, rainHighGain);
+
+        const reverbSend = this.createReverbSend(rig, 0.65);
+
+        const triggerThunder = () => {
+          if (!rig.alive || !this.ctx) return;
+          const now = this.ctx.currentTime;
+
+          const thunderFilter = this.ctx.createBiquadFilter();
+          thunderFilter.type = 'lowpass';
+          thunderFilter.frequency.setValueAtTime(145, now);
+          thunderFilter.frequency.exponentialRampToValueAtTime(68, now + 6.5);
+          thunderFilter.Q.value = 1.1;
+
+          const thunderGain = this.ctx.createGain();
+          thunderGain.gain.setValueAtTime(0.0001, now);
+
+          const peak1 = 0.42 + Math.random() * 0.22;
+          const peak2 = peak1 * (0.55 + Math.random() * 0.25);
+          thunderGain.gain.linearRampToValueAtTime(peak1, now + 0.45);
+          thunderGain.gain.exponentialRampToValueAtTime(peak1 * 0.32, now + 1.6);
+          thunderGain.gain.linearRampToValueAtTime(peak2, now + 2.3);
+          thunderGain.gain.exponentialRampToValueAtTime(0.0001, now + 7.2);
+
+          if (this.ctx.createStereoPanner) {
+            const pan = this.ctx.createStereoPanner();
+            pan.pan.value = (Math.random() - 0.5) * 0.7;
+            brownSrc.connect(thunderFilter);
+            thunderFilter.connect(thunderGain);
+            thunderGain.connect(pan);
+            pan.connect(rig.bus);
+            pan.connect(reverbSend);
+          } else {
+            brownSrc.connect(thunderFilter);
+            thunderFilter.connect(thunderGain);
+            thunderGain.connect(rig.bus);
+            thunderGain.connect(reverbSend);
+          }
+
+          rig.timers.push(setTimeout(() => {
+            try {
+              brownSrc.disconnect(thunderFilter);
+              thunderFilter.disconnect();
+              thunderGain.disconnect();
+            } catch (_) {}
+          }, 7600));
+
+          rig.timers.push(setTimeout(triggerThunder, 18000 + Math.random() * 16000));
+        };
+
+        rig.timers.push(setTimeout(triggerThunder, 3500));
+      }
+
+      buildCosmicEtherRig(rig) {
+        const brownSrc = this.createEndlessNoiseSource(rig, 'brown');
+        const pinkSrc = this.createEndlessNoiseSource(rig, 'pink');
+
+        const voidFilter = this.ctx.createBiquadFilter();
+        voidFilter.type = 'lowpass';
+        voidFilter.frequency.value = 115;
+        const voidGain = this.ctx.createGain();
+        voidGain.gain.value = 0.44;
+
+        const shimmerFilter = this.ctx.createBiquadFilter();
+        shimmerFilter.type = 'bandpass';
+        shimmerFilter.frequency.value = 1280;
+        shimmerFilter.Q.value = 2.4;
+        const shimmerGain = this.ctx.createGain();
+        shimmerGain.gain.value = 0.022;
+
+        brownSrc.connect(voidFilter);
+        voidFilter.connect(voidGain);
+        voidGain.connect(rig.bus);
+
+        pinkSrc.connect(shimmerFilter);
+        shimmerFilter.connect(shimmerGain);
+        shimmerGain.connect(rig.bus);
+
+        rig.nodes.push(voidFilter, voidGain, shimmerFilter, shimmerGain);
+
+        const reverbSend = this.createReverbSend(rig, 0.55);
+        const padNotes = [
+          { freq: 65.41, amp: 0.028, rate: 0.037 },
+          { freq: 130.81, amp: 0.022, rate: 0.051 },
+          { freq: 196.00, amp: 0.017, rate: 0.063 },
+          { freq: 246.94, amp: 0.013, rate: 0.043 },
+          { freq: 293.66, amp: 0.012, rate: 0.059 },
+          { freq: 329.63, amp: 0.010, rate: 0.031 }
+        ];
+
+        padNotes.forEach((p) => {
+          const osc = this.ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.value = p.freq;
+
+          const gain = this.ctx.createGain();
+          gain.gain.value = p.amp;
+
+          const lfo = this.ctx.createOscillator();
+          lfo.type = 'sine';
+          lfo.frequency.value = p.rate;
+
+          const lfoGain = this.ctx.createGain();
+          lfoGain.gain.value = p.amp * 0.65;
+
+          lfo.connect(lfoGain);
+          lfoGain.connect(gain.gain);
+
+          osc.connect(gain);
+          gain.connect(rig.bus);
+          gain.connect(reverbSend);
+
+          osc.start();
+          lfo.start();
+          rig.sources.push(osc, lfo);
+          rig.nodes.push(gain, lfoGain);
+        });
+      }
+
+      buildZenGardenRig(rig) {
+        const pinkSrc = this.createEndlessNoiseSource(rig, 'pink');
+        const brownSrc = this.createEndlessNoiseSource(rig, 'brown');
+
+        const brookBed = this.ctx.createBiquadFilter();
+        brookBed.type = 'lowpass';
+        brookBed.frequency.value = 260;
+        const brookGain = this.ctx.createGain();
+        brookGain.gain.value = 0.25;
+
+        const spoutFilter = this.ctx.createBiquadFilter();
+        spoutFilter.type = 'bandpass';
+        spoutFilter.frequency.value = 760;
+        spoutFilter.Q.value = 1.4;
+        const spoutGain = this.ctx.createGain();
+        spoutGain.gain.value = 0.085;
+
+        brownSrc.connect(brookBed);
+        brookBed.connect(brookGain);
+        brookGain.connect(rig.bus);
+
+        pinkSrc.connect(spoutFilter);
+        spoutFilter.connect(spoutGain);
+        spoutGain.connect(rig.bus);
+
+        rig.nodes.push(brookBed, brookGain, spoutFilter, spoutGain);
+
+        const reverbSend = this.createReverbSend(rig, 0.45);
+
+        const triggerBasinDrop = () => {
+          if (!rig.alive || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          const f0 = 620 + Math.random() * 880;
+
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f0, now);
+          osc.frequency.exponentialRampToValueAtTime(f0 * 1.65, now + 0.075);
+
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(0.02 + Math.random() * 0.015, now + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+
+          osc.connect(gain);
+          gain.connect(rig.bus);
+          gain.connect(reverbSend);
+
+          osc.start(now);
+          osc.stop(now + 0.12);
+
+          rig.timers.push(setTimeout(triggerBasinDrop, 320 + Math.random() * 950));
+        };
+        triggerBasinDrop();
+
+        const triggerBambooClack = () => {
+          if (!rig.alive || !this.ctx) return;
+          const now = this.ctx.currentTime;
+
+          [215, 535].forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = idx === 0 ? 'triangle' : 'sine';
+            osc.frequency.setValueAtTime(freq, now);
+            osc.frequency.exponentialRampToValueAtTime(freq * 0.92, now + 0.18);
+
+            const amp = idx === 0 ? 0.09 : 0.045;
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(amp, now + 0.004);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+
+            osc.connect(gain);
+            gain.connect(rig.bus);
+            gain.connect(reverbSend);
+
+            osc.start(now);
+            osc.stop(now + 0.24);
+          });
+
+          rig.timers.push(setTimeout(triggerBambooClack, 22000 + Math.random() * 12000));
+        };
+        rig.timers.push(setTimeout(triggerBambooClack, 9000));
+      }
+
+      async playCompletionBowl() {
+        try {
+          await this.initContext();
+          const now = this.ctx.currentTime;
+          const partials = [
+            { freq: 256.0, amp: 0.16, dur: 9.5 },
+            { freq: 257.4, amp: 0.14, dur: 9.5 },
+            { freq: 514.2, amp: 0.06, dur: 6.5 },
+            { freq: 768.0, amp: 0.025, dur: 4.5 }
+          ];
+
+          partials.forEach((p) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+
+            osc.type = 'sine';
+            osc.frequency.value = p.freq;
+
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(p.amp, now + 0.35);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + p.dur);
+
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            if (this.reverbNode) gain.connect(this.reverbNode);
+
+            osc.start(now);
+            osc.stop(now + p.dur + 0.1);
+          });
+        } catch (_) {}
+      }
+
+      setCustomTrack(name, blob) {
+        this.customTrackName = name;
+        this.customBlob = blob;
+      }
+
+      clearCustomTrack() {
+        this.customBlob = null;
+        this.customTrackName = null;
+        if (this.activePresetId === 'custom') {
+          this.activePresetId = 'deep-brown';
+        }
+      }
+    }
+
+    /**
+     * 4. Meditation Timer State, Rotary Dial Physics, Haptics & Wake Lock
+     */
+    const STORAGE_PRESET_KEY = 'stillness_selected_preset_v1';
+    const RADIUS = 134;
+    const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+
+    const audioEngine = new MeditativeAudioEngine();
+
+    const state = {
+      selectedMinutes: 10,
+      remainingSeconds: 600,
+      status: 'idle',
+      endTimestamp: null,
+      tickInterval: null,
+      isDragging: false,
+      wakeLock: null
+    };
+
+    const dialContainer = document.getElementById('dial-container');
+    const progressArc = document.getElementById('progress-arc');
+    const dialThumb = document.getElementById('dial-thumb');
+    const centerToggleBtn = document.getElementById('center-toggle-btn');
+    const timeDisplay = document.getElementById('time-display');
+    const stateWhisper = document.getElementById('state-whisper');
+    const ambientHalo = document.getElementById('ambient-halo');
+    const resetBtn = document.getElementById('reset-btn');
+
+    const soundscapeTriggerBtn = document.getElementById('soundscape-trigger-btn');
+    const waveIndicator = document.getElementById('wave-indicator');
+    const activeSoundLabel = document.getElementById('active-sound-label');
+    const audioFileInput = document.getElementById('audio-file-input');
+    const loadTrackBtn = document.getElementById('load-track-btn');
+    const clearTrackBtn = document.getElementById('clear-track-btn');
+
+    const drawerBackdrop = document.getElementById('drawer-backdrop');
+    const drawerDismissArea = document.getElementById('drawer-dismiss-area');
+    const drawerSheet = document.getElementById('drawer-sheet');
+    const closeDrawerBtn = document.getElementById('close-drawer-btn');
+    const presetList = document.getElementById('preset-list');
+
+    progressArc.style.strokeDasharray = `${CIRCUMFERENCE} ${CIRCUMFERENCE}`;
+
+    function triggerHaptic(ms = 6) {
+      try {
+        if ('vibrate' in navigator) navigator.vibrate(ms);
+      } catch (_) {}
+    }
+
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator && !state.wakeLock) {
+          state.wakeLock = await navigator.wakeLock.request('screen');
+          state.wakeLock.addEventListener('release', () => {
+            state.wakeLock = null;
+          });
+        }
+      } catch (_) {}
+    }
+
+    async function releaseWakeLock() {
+      try {
+        if (state.wakeLock) {
+          await state.wakeLock.release();
+          state.wakeLock = null;
+        }
+      } catch (_) {}
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && state.status === 'running') {
+        requestWakeLock();
+      }
+    });
+
+    function formatSeconds(totalSec) {
+      const clamped = Math.max(0, Math.ceil(totalSec));
+      const mins = Math.floor(clamped / 60);
+      const secs = clamped % 60;
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function renderUI() {
+      timeDisplay.textContent = formatSeconds(state.remainingSeconds);
+
+      const fraction =
+        state.status === 'idle'
+          ? state.selectedMinutes / 60
+          : Math.max(0, state.remainingSeconds / 3600);
+
+      const dashOffset = CIRCUMFERENCE * (1 - Math.min(1, Math.max(0, fraction)));
+      progressArc.style.strokeDashoffset = dashOffset;
+
+      const angleRad = fraction * 2 * Math.PI - Math.PI / 2;
+      const thumbX = 160 + RADIUS * Math.cos(angleRad);
+      const thumbY = 160 + RADIUS * Math.sin(angleRad);
+      dialThumb.setAttribute('transform', `translate(${thumbX.toFixed(2)}, ${thumbY.toFixed(2)})`);
+
+      dialContainer.setAttribute('aria-valuenow', String(state.selectedMinutes));
+
+      if (state.status === 'running') {
+        centerToggleBtn.classList.add('is-active');
+        ambientHalo.classList.add('is-breathing');
+        waveIndicator.classList.add('is-playing');
+        stateWhisper.textContent = 'Tap to pause';
+        resetBtn.classList.add('opacity-0', 'pointer-events-none');
+      } else if (state.status === 'paused') {
+        centerToggleBtn.classList.remove('is-active');
+        ambientHalo.classList.remove('is-breathing');
+        waveIndicator.classList.remove('is-playing');
+        stateWhisper.textContent = 'Paused · Tap to resume';
+        resetBtn.classList.remove('opacity-0', 'pointer-events-none');
+      } else if (state.status === 'completed') {
+        centerToggleBtn.classList.remove('is-active');
+        ambientHalo.classList.remove('is-breathing');
+        waveIndicator.classList.remove('is-playing');
+        stateWhisper.textContent = 'Stillness complete';
+        resetBtn.classList.remove('opacity-0', 'pointer-events-none');
+      } else {
+        centerToggleBtn.classList.remove('is-active');
+        ambientHalo.classList.remove('is-breathing');
+        waveIndicator.classList.remove('is-playing');
+        stateWhisper.textContent = 'Tap center to begin';
+        resetBtn.classList.add('opacity-0', 'pointer-events-none');
+      }
+    }
+
+    function setDurationMinutes(mins) {
+      const clamped = Math.min(60, Math.max(1, Math.round(mins)));
+      if (clamped !== state.selectedMinutes) {
+        triggerHaptic(5);
+      }
+      state.selectedMinutes = clamped;
+      state.remainingSeconds = clamped * 60;
+      state.status = 'idle';
+      renderUI();
+    }
+
+    function updateDialFromPointer(clientX, clientY) {
+      const rect = dialContainer.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dx = clientX - cx;
+      const dy = clientY - cy;
+
+      let deg = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+      if (deg < 0) deg += 360;
+
+      let mins = Math.round((deg / 360) * 60);
+      if (mins === 0) mins = 60;
+      setDurationMinutes(mins);
+    }
+
+    dialContainer.addEventListener('pointerdown', (e) => {
+      if (centerToggleBtn.contains(e.target)) return;
+      if (state.status === 'running') return;
+
+      e.preventDefault();
+      state.isDragging = true;
+      dialContainer.setPointerCapture(e.pointerId);
+      updateDialFromPointer(e.clientX, e.clientY);
+    });
+
+    dialContainer.addEventListener('pointermove', (e) => {
+      if (!state.isDragging) return;
+      e.preventDefault();
+      updateDialFromPointer(e.clientX, e.clientY);
+    });
+
+    function stopDialDrag(e) {
+      if (!state.isDragging) return;
+      state.isDragging = false;
+      try {
+        dialContainer.releasePointerCapture(e.pointerId);
+      } catch (_) {}
+    }
+
+    dialContainer.addEventListener('pointerup', stopDialDrag);
+    dialContainer.addEventListener('pointercancel', stopDialDrag);
+
+    dialContainer.addEventListener('keydown', (e) => {
+      if (state.status === 'running') return;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        setDurationMinutes(state.selectedMinutes === 60 ? 1 : state.selectedMinutes + 1);
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        setDurationMinutes(state.selectedMinutes === 1 ? 60 : state.selectedMinutes - 1);
+      }
+    });
+
+    async function startTimer() {
+      if (state.remainingSeconds <= 0) {
+        state.remainingSeconds = state.selectedMinutes * 60;
+      }
+
+      state.status = 'running';
+      state.endTimestamp = Date.now() + state.remainingSeconds * 1000;
+      triggerHaptic(12);
+      renderUI();
+      requestWakeLock();
+
+      try {
+        await audioEngine.startSessionAudio();
+      } catch (_) {
+        audioEngine.clearCustomTrack();
+        await selectSoundscape('deep-brown');
+        await audioEngine.startSessionAudio();
+      }
+
+      clearInterval(state.tickInterval);
+      state.tickInterval = setInterval(() => {
+        const left = (state.endTimestamp - Date.now()) / 1000;
+        if (left <= 0) {
+          completeTimer();
+        } else {
+          state.remainingSeconds = left;
+          renderUI();
+        }
+      }, 200);
+    }
+
+    function pauseTimer() {
+      clearInterval(state.tickInterval);
+      state.status = 'paused';
+      triggerHaptic(8);
+      audioEngine.fadeOutAndStop(0.9);
+      releaseWakeLock();
+      renderUI();
+    }
+
+    function resetTimer() {
+      clearInterval(state.tickInterval);
+      state.status = 'idle';
+      state.remainingSeconds = state.selectedMinutes * 60;
+      triggerHaptic(8);
+      audioEngine.fadeOutAndStop(0.6);
+      releaseWakeLock();
+      renderUI();
+    }
+
+    function completeTimer() {
+      clearInterval(state.tickInterval);
+      state.remainingSeconds = 0;
+      state.status = 'completed';
+      triggerHaptic(25);
+      audioEngine.fadeOutAndStop(3.2);
+      releaseWakeLock();
+      renderUI();
+
+      setTimeout(() => {
+        audioEngine.playCompletionBowl();
+      }, 600);
+    }
+
+    centerToggleBtn.addEventListener('click', () => {
+      if (state.status === 'running') {
+        pauseTimer();
+      } else if (state.status === 'completed') {
+        state.remainingSeconds = state.selectedMinutes * 60;
+        startTimer();
+      } else {
+        startTimer();
+      }
+    });
+
+    resetBtn.addEventListener('click', resetTimer);
+
+    function getActiveSoundTitle() {
+      if (audioEngine.activePresetId === 'custom' && audioEngine.customTrackName) {
+        return audioEngine.customTrackName;
+      }
+      const found = SOUNDSCAPE_PRESETS.find((p) => p.id === audioEngine.activePresetId);
+      return found ? found.title : 'Deep Brown';
+    }
+
+    function updateSoundscapePillUI() {
+      activeSoundLabel.textContent = getActiveSoundTitle();
+      if (audioEngine.customBlob) {
+        clearTrackBtn.classList.remove('hidden');
+      } else {
+        clearTrackBtn.classList.add('hidden');
+      }
+    }
+
+    function renderPresetDrawerList() {
+      presetList.innerHTML = '';
+
+      const items = [...SOUNDSCAPE_PRESETS];
+      if (audioEngine.customBlob && audioEngine.customTrackName) {
+        items.unshift({
+          id: 'custom',
+          title: audioEngine.customTrackName,
+          subtitle: 'Loaded custom audio track'
+        });
+      }
+
+      items.forEach((item) => {
+        const isSelected = audioEngine.activePresetId === item.id;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `preset-card w-full text-left px-4 py-3 rounded-2xl flex items-center justify-between gap-3 focus:outline-none ${isSelected ? 'is-selected' : ''}`;
+        btn.innerHTML = `
+          <div class="min-w-0">
+            <div class="text-[14px] font-normal tracking-[0.01em] text-[#F5EFE8] truncate">${item.title}</div>
+            <div class="text-[11.5px] font-light text-[#F5EFE8]/45 truncate mt-0.5">${item.subtitle}</div>
+          </div>
+          <div class="shrink-0 flex items-center justify-center w-5 h-5 rounded-full ${isSelected ? 'bg-[#E89862]/20 text-[#E89862]' : 'text-transparent'}">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+          </div>
+        `;
+
+        btn.addEventListener('click', async () => {
+          triggerHaptic(7);
+          await selectSoundscape(item.id);
+          closeSoundscapeDrawer();
+        });
+
+        presetList.appendChild(btn);
+      });
+    }
+
+    async function selectSoundscape(presetId) {
+      try {
+        localStorage.setItem(STORAGE_PRESET_KEY, presetId);
+      } catch (_) {}
+
+      await audioEngine.crossfadePreset(presetId);
+      updateSoundscapePillUI();
+      renderPresetDrawerList();
+    }
+
+    function openSoundscapeDrawer() {
+      renderPresetDrawerList();
+      soundscapeTriggerBtn.setAttribute('aria-expanded', 'true');
+      drawerBackdrop.classList.remove('opacity-0', 'pointer-events-none');
+      drawerSheet.classList.remove('translate-y-full');
+    }
+
+    function closeSoundscapeDrawer() {
+      soundscapeTriggerBtn.setAttribute('aria-expanded', 'false');
+      drawerBackdrop.classList.add('opacity-0', 'pointer-events-none');
+      drawerSheet.classList.add('translate-y-full');
+    }
+
+    soundscapeTriggerBtn.addEventListener('click', openSoundscapeDrawer);
+    closeDrawerBtn.addEventListener('click', closeSoundscapeDrawer);
+    drawerDismissArea.addEventListener('click', closeSoundscapeDrawer);
+
+    loadTrackBtn.addEventListener('click', () => {
+      audioFileInput.click();
+    });
+
+    audioFileInput.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      const cleanName = file.name.replace(/\.[^/.]+$/, '');
+      audioEngine.setCustomTrack(cleanName, file);
+      await TrackStorage.saveTrack(file);
+      await selectSoundscape('custom');
+      audioFileInput.value = '';
+    });
+
+    clearTrackBtn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const wasUsingCustom = audioEngine.activePresetId === 'custom';
+      audioEngine.clearCustomTrack();
+      await TrackStorage.clearTrack();
+
+      if (wasUsingCustom) {
+        await selectSoundscape('deep-brown');
+      } else {
+        updateSoundscapePillUI();
+        renderPresetDrawerList();
+      }
+    });
+
+    (async function initApp() {
+      renderUI();
+
+      let savedPreset = 'deep-brown';
+      try {
+        savedPreset = localStorage.getItem(STORAGE_PRESET_KEY) || 'deep-brown';
+      } catch (_) {}
+
+      const savedTrack = await TrackStorage.loadTrack();
+      if (savedTrack && savedTrack.blob) {
+        audioEngine.setCustomTrack(savedTrack.name, savedTrack.blob);
+      } else if (savedPreset === 'custom') {
+        savedPreset = 'deep-brown';
+      }
+
+      if (savedPreset !== 'custom' && !SOUNDSCAPE_PRESETS.some((p) => p.id === savedPreset)) {
+        savedPreset = 'deep-brown';
+      }
+
+      audioEngine.activePresetId = savedPreset;
+      updateSoundscapePillUI();
+    })();
+  </script>
+</body>
+</html>
